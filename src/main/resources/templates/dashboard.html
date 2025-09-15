@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Dental Management System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+        }
+        .dashboard-card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        .dashboard-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            text-align: center;
+        }
+        .role-card {
+            transition: transform 0.3s;
+            border: none;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 1rem;
+        }
+        .role-card:hover {
+            transform: translateY(-5px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-10 col-lg-8">
+                <div class="dashboard-card">
+                    <div class="dashboard-header">
+                        <i class="fas fa-tooth fa-3x mb-3"></i>
+                        <h3>Dental Management System</h3>
+                        <p class="mb-0" id="welcomeMessage">Welcome!</p>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="text-center mb-4">
+                            <h5>Select Your Dashboard</h5>
+                            <p class="text-muted">Choose the appropriate dashboard based on your role</p>
+                        </div>
+                        
+                        <div class="row g-3" id="roleCards">
+                            <!-- Role cards will be populated by JavaScript -->
+                        </div>
+                        
+                        <div class="text-center mt-4">
+                            <button class="btn btn-outline-secondary" onclick="logout()">
+                                <i class="fas fa-sign-out-alt me-2"></i>Logout
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const token = localStorage.getItem('token');
+            const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+            
+            if (!token || !currentUser.username) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            document.getElementById('welcomeMessage').textContent = `Welcome, ${currentUser.username}!`;
+            
+            // Create role cards based on user roles
+            const roleCards = document.getElementById('roleCards');
+            const roles = currentUser.roles || [];
+            
+            const roleConfig = {
+                'ROLE_ADMIN': {
+                    title: 'Admin Dashboard',
+                    icon: 'fas fa-cog',
+                    color: 'danger',
+                    url: '/admin',
+                    description: 'System administration and user management'
+                },
+                'ROLE_DENTIST': {
+                    title: 'Dentist Dashboard',
+                    icon: 'fas fa-user-md',
+                    color: 'success',
+                    url: '/dentist',
+                    description: 'Patient management and treatment records'
+                },
+                'ROLE_PATIENT': {
+                    title: 'Patient Dashboard',
+                    icon: 'fas fa-user-injured',
+                    color: 'primary',
+                    url: '/patient',
+                    description: 'Appointments and dental history'
+                },
+                'ROLE_RECEPTIONIST': {
+                    title: 'Receptionist Dashboard',
+                    icon: 'fas fa-desk',
+                    color: 'info',
+                    url: '/receptionist',
+                    description: 'Appointment scheduling and patient coordination'
+                },
+                'ROLE_BILLING_ASSISTANT': {
+                    title: 'Billing Dashboard',
+                    icon: 'fas fa-file-invoice-dollar',
+                    color: 'warning',
+                    url: '/billing',
+                    description: 'Invoice management and payment processing'
+                },
+                'ROLE_INVENTORY_MANAGER': {
+                    title: 'Inventory Dashboard',
+                    icon: 'fas fa-boxes',
+                    color: 'secondary',
+                    url: '/inventory',
+                    description: 'Stock management and supply tracking'
+                }
+            };
+            
+            if (roles.length === 0) {
+                roleCards.innerHTML = '<div class="col-12 text-center text-muted">No roles assigned to your account.</div>';
+                return;
+            }
+            
+            roleCards.innerHTML = roles.map(role => {
+                const config = roleConfig[role];
+                if (!config) return '';
+                
+                return `
+                    <div class="col-md-6">
+                        <div class="card role-card h-100" onclick="window.location.href='${config.url}'">
+                            <div class="card-body text-center p-4">
+                                <i class="${config.icon} fa-3x text-${config.color} mb-3"></i>
+                                <h5 class="card-title">${config.title}</h5>
+                                <p class="card-text text-muted">${config.description}</p>
+                                <button class="btn btn-${config.color}">
+                                    Access Dashboard <i class="fas fa-arrow-right ms-2"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // If user has only one role, redirect automatically after 2 seconds
+            if (roles.length === 1) {
+                const config = roleConfig[roles[0]];
+                if (config) {
+                    setTimeout(() => {
+                        window.location.href = config.url;
+                    }, 2000);
+                    
+                    // Show countdown
+                    let countdown = 2;
+                    const countdownInterval = setInterval(() => {
+                        document.getElementById('welcomeMessage').textContent = 
+                            `Welcome, ${currentUser.username}! Redirecting in ${countdown}...`;
+                        countdown--;
+                        if (countdown < 0) {
+                            clearInterval(countdownInterval);
+                        }
+                    }, 1000);
+                }
+            }
+        });
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/login';
+        }
+    </script>
+</body>
+</html>

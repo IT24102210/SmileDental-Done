@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dentist Dashboard - Dental Management System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .sidebar { min-height: 100vh; background: linear-gradient(135deg, #28a745 0%, #20c997 100%); }
+        .sidebar .nav-link { color: rgba(255,255,255,0.8); padding: 1rem 1.5rem; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { color: white; background-color: rgba(255,255,255,0.1); }
+        .main-content { padding: 2rem; }
+        .stat-card { background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .stat-card .card-body { padding: 1.5rem; }
+        .stat-icon { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .table-container { background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .btn-action { padding: 0.25rem 0.5rem; margin: 0 0.1rem; }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 col-lg-2 sidebar">
+                <div class="text-center py-4">
+                    <i class="fas fa-user-md fa-3x text-white mb-2"></i>
+                    <h5 class="text-white">Dr. <span id="dentistName">Dentist</span></h5>
+                </div>
+                <nav class="nav flex-column">
+                    <a class="nav-link active" href="#" onclick="showSection('dashboard')">
+                        <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+                    </a>
+                    <a class="nav-link" href="#" onclick="showSection('schedule')">
+                        <i class="fas fa-calendar-alt me-2"></i>My Schedule
+                    </a>
+                    <a class="nav-link" href="#" onclick="showSection('patients')">
+                        <i class="fas fa-users me-2"></i>My Patients
+                    </a>
+                    <a class="nav-link" href="#" onclick="showSection('treatments')">
+                        <i class="fas fa-procedures me-2"></i>Treatments
+                    </a>
+                    <a class="nav-link" href="#" onclick="showSection('availability')">
+                        <i class="fas fa-clock me-2"></i>Availability
+                    </a>
+                    <a class="nav-link" href="#" onclick="showSection('profile')">
+                        <i class="fas fa-user-cog me-2"></i>Profile
+                    </a>
+                    <hr class="text-white-50">
+                    <a class="nav-link" href="/" onclick="logout()">
+                        <i class="fas fa-sign-out-alt me-2"></i>Logout
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-md-9 col-lg-10 main-content">
+                <!-- Dashboard Section -->
+                <div id="dashboardSection" class="content-section">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h2><i class="fas fa-tachometer-alt me-2"></i>Dashboard</h2>
+                        <div class="text-muted">
+                            <i class="fas fa-calendar me-1"></i><span id="currentDate"></span>
+                        </div>
+                    </div>
+
+                    <!-- Stats Cards -->
+                    <div class="row mb-4">
+                        <div class="col-md-3">
+                            <div class="card stat-card">
+                                <div class="card-body d-flex align-items-center">
+                                    <div class="stat-icon bg-primary text-white me-3">
+                                        <i class="fas fa-calendar-check"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="mb-0" id="todayAppointments">0</h5>
+                                        <small class="text-muted">Today's Appointments</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card stat-card">
+                                <div class="card-body d-flex align-items-center">
+                                    <div class="stat-icon bg-success text-white me-3">
+                                        <i class="fas fa-users"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="mb-0" id="totalPatients">0</h5>
+                                        <small class="text-muted">Total Patients</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card stat-card">
+                                <div class="card-body d-flex align-items-center">
+                                    <div class="stat-icon bg-warning text-white me-3">
+                                        <i class="fas fa-procedures"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="mb-0" id="totalTreatments">0</h5>
+                                        <small class="text-muted">Treatments Done</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card stat-card">
+                                <div class="card-body d-flex align-items-center">
+                                    <div class="stat-icon bg-info text-white me-3">
+                                        <i class="fas fa-clock"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="mb-0" id="nextAppointment">--:--</h5>
+                                        <small class="text-muted">Next Appointment</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Today's Schedule -->
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="table-container p-3">
+                                <h5 class="mb-3"><i class="fas fa-calendar-day me-2"></i>Today's Schedule</h5>
+                                <div class="table-responsive">
+                                    <table class="table table-hover">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Time</th>
+                                                <th>Patient</th>
+                                                <th>Treatment</th>
+                                                <th>Status</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="todayScheduleTable">
+                                            <tr>
+                                                <td colspan="5" class="text-center text-muted">Loading schedule...</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Schedule Section -->
+                <div id="scheduleSection" class="content-section" style="display: none;">
+                    <h2><i class="fas fa-calendar-alt me-2"></i>My Schedule</h2>
+                    <div class="table-container p-3 mt-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5>Appointments</h5>
+                            <div>
+                                <input type="date" class="form-control d-inline-block" style="width: auto;" id="scheduleDate">
+                                <button class="btn btn-primary ms-2" onclick="loadSchedule()">
+                                    <i class="fas fa-search"></i> View
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Date & Time</th>
+                                        <th>Patient</th>
+                                        <th>Treatment</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="scheduleTable">
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted">Select a date to view schedule</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Patients Section -->
+                <div id="patientsSection" class="content-section" style="display: none;">
+                    <h2><i class="fas fa-users me-2"></i>My Patients</h2>
+                    <div class="table-container p-3 mt-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5>Patient List</h5>
+                            <input type="text" class="form-control" style="width: 300px;" placeholder="Search patients..." id="patientSearch">
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Contact</th>
+                                        <th>Last Visit</th>
+                                        <th>Total Treatments</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="patientsTable">
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted">Loading patients...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Treatments Section -->
+                <div id="treatmentsSection" class="content-section" style="display: none;">
+                    <h2><i class="fas fa-procedures me-2"></i>Treatments</h2>
+                    <div class="table-container p-3 mt-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5>Treatment History</h5>
+                            <button class="btn btn-success" onclick="showAddTreatmentModal()">
+                                <i class="fas fa-plus"></i> Add Treatment
+                            </button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Patient</th>
+                                        <th>Treatment</th>
+                                        <th>Status</th>
+                                        <th>Cost</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="treatmentsTable">
+                                    <tr>
+                                        <td colspan="6" class="text-center text-muted">Loading treatments...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Availability Section -->
+                <div id="availabilitySection" class="content-section" style="display: none;">
+                    <h2><i class="fas fa-clock me-2"></i>Availability Settings</h2>
+                    <div class="row mt-3">
+                        <div class="col-md-8">
+                            <div class="table-container p-3">
+                                <h5>Weekly Schedule</h5>
+                                <div id="availabilityForm">
+                                    <div class="row mb-3" data-day="MONDAY">
+                                        <div class="col-md-2"><label class="form-label">Monday</label></div>
+                                        <div class="col-md-3"><input type="time" class="form-control start-time" value="09:00"></div>
+                                        <div class="col-md-3"><input type="time" class="form-control end-time" value="17:00"></div>
+                                        <div class="col-md-2"><input type="checkbox" class="form-check-input available" checked></div>
+                                    </div>
+                                    <div class="row mb-3" data-day="TUESDAY">
+                                        <div class="col-md-2"><label class="form-label">Tuesday</label></div>
+                                        <div class="col-md-3"><input type="time" class="form-control start-time" value="09:00"></div>
+                                        <div class="col-md-3"><input type="time" class="form-control end-time" value="17:00"></div>
+                                        <div class="col-md-2"><input type="checkbox" class="form-check-input available" checked></div>
+                                    </div>
+                                    <div class="row mb-3" data-day="WEDNESDAY">
+                                        <div class="col-md-2"><label class="form-label">Wednesday</label></div>
+                                        <div class="col-md-3"><input type="time" class="form-control start-time" value="09:00"></div>
+                                        <div class="col-md-3"><input type="time" class="form-control end-time" value="17:00"></div>
+                                        <div class="col-md-2"><input type="checkbox" class="form-check-input available" checked></div>
+                                    </div>
+                                    <div class="row mb-3" data-day="THURSDAY">
+                                        <div class="col-md-2"><label class="form-label">Thursday</label></div>
+                                        <div class="col-md-3"><input type="time" class="form-control start-time" value="09:00"></div>
+                                        <div class="col-md-3"><input type="time" class="form-control end-time" value="17:00"></div>
+                                        <div class="col-md-2"><input type="checkbox" class="form-check-input available" checked></div>
+                                    </div>
+                                    <div class="row mb-3" data-day="FRIDAY">
+                                        <div class="col-md-2"><label class="form-label">Friday</label></div>
+                                        <div class="col-md-3"><input type="time" class="form-control start-time" value="09:00"></div>
+                                        <div class="col-md-3"><input type="time" class="form-control end-time" value="17:00"></div>
+                                        <div class="col-md-2"><input type="checkbox" class="form-check-input available" checked></div>
+                                    </div>
+                                </div>
+                                <button class="btn btn-primary mt-3" onclick="saveAvailability()">
+                                    <i class="fas fa-save"></i> Save Availability
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Profile Section -->
+                <div id="profileSection" class="content-section" style="display: none;">
+                    <h2><i class="fas fa-user-cog me-2"></i>Profile Settings</h2>
+                    <div class="row mt-3">
+                        <div class="col-md-8">
+                            <div class="table-container p-3">
+                                <form id="profileForm">
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">First Name</label>
+                                            <input type="text" class="form-control" id="firstName">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">Last Name</label>
+                                            <input type="text" class="form-control" id="lastName">
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">Email</label>
+                                            <input type="email" class="form-control" id="email">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">Phone</label>
+                                            <input type="text" class="form-control" id="phone">
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">License Number</label>
+                                            <input type="text" class="form-control" id="licenseNumber">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label">Specialization</label>
+                                            <input type="text" class="form-control" id="specialization">
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save"></i> Update Profile
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = '/api';
+        let currentUser = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const token = localStorage.getItem('token');
+            currentUser = JSON.parse(localStorage.getItem('user') || '{}');
+            
+            if (!token || !currentUser.roles?.includes('ROLE_DENTIST')) {
+                window.location.href = '/login';
+                return;
+            }
+
+            document.getElementById('dentistName').textContent = currentUser.username;
+            document.getElementById('currentDate').textContent = new Date().toLocaleDateString();
+            document.getElementById('scheduleDate').value = new Date().toISOString().split('T')[0];
+
+            loadDashboardData();
+        });
+
+        function showSection(section) {
+            document.querySelectorAll('.content-section').forEach(s => s.style.display = 'none');
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            
+            document.getElementById(section + 'Section').style.display = 'block';
+            event.target.classList.add('active');
+
+            switch(section) {
+                case 'schedule': loadSchedule(); break;
+                case 'patients': loadPatients(); break;
+                case 'treatments': loadTreatments(); break;
+                case 'profile': loadProfile(); break;
+            }
+        }
+
+        async function loadDashboardData() {
+            try {
+                const response = await fetch(`${API_BASE}/dentist/dashboard`, {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    document.getElementById('todayAppointments').textContent = data.todayAppointments || 0;
+                    document.getElementById('totalPatients').textContent = data.totalPatients || 0;
+                    document.getElementById('totalTreatments').textContent = data.totalTreatments || 0;
+                    document.getElementById('nextAppointment').textContent = data.nextAppointment || '--:--';
+                    
+                    loadTodaySchedule();
+                }
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+            }
+        }
+
+        async function loadTodaySchedule() {
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const response = await fetch(`${API_BASE}/dentist/appointments?date=${today}`, {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+                
+                if (response.ok) {
+                    const appointments = await response.json();
+                    const tbody = document.getElementById('todayScheduleTable');
+                    
+                    if (appointments.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No appointments today</td></tr>';
+                    } else {
+                        tbody.innerHTML = appointments.map(apt => `
+                            <tr>
+                                <td>${new Date(apt.appointmentDateTime).toLocaleTimeString()}</td>
+                                <td>${apt.patientName || 'N/A'}</td>
+                                <td>${apt.reason || 'General Checkup'}</td>
+                                <td><span class="badge bg-${getStatusColor(apt.status)}">${apt.status}</span></td>
+                                <td>
+                                    <button class="btn btn-sm btn-primary btn-action" onclick="updateAppointmentStatus(${apt.id}, 'COMPLETED')">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-warning btn-action" onclick="updateAppointmentStatus(${apt.id}, 'IN_PROGRESS')">
+                                        <i class="fas fa-play"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading today schedule:', error);
+            }
+        }
+
+        async function loadSchedule() {
+            const date = document.getElementById('scheduleDate').value;
+            if (!date) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/dentist/appointments?date=${date}`, {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+                
+                if (response.ok) {
+                    const appointments = await response.json();
+                    const tbody = document.getElementById('scheduleTable');
+                    
+                    if (appointments.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No appointments for this date</td></tr>';
+                    } else {
+                        tbody.innerHTML = appointments.map(apt => `
+                            <tr>
+                                <td>${new Date(apt.appointmentDateTime).toLocaleString()}</td>
+                                <td>${apt.patientName || 'N/A'}</td>
+                                <td>${apt.reason || 'General Checkup'}</td>
+                                <td><span class="badge bg-${getStatusColor(apt.status)}">${apt.status}</span></td>
+                                <td>
+                                    <button class="btn btn-sm btn-primary btn-action" onclick="updateAppointmentStatus(${apt.id}, 'COMPLETED')">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading schedule:', error);
+            }
+        }
+
+        async function loadPatients() {
+            try {
+                const response = await fetch(`${API_BASE}/dentist/patients`, {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+                
+                if (response.ok) {
+                    const patients = await response.json();
+                    const tbody = document.getElementById('patientsTable');
+                    
+                    if (patients.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No patients found</td></tr>';
+                    } else {
+                        tbody.innerHTML = patients.map(patient => `
+                            <tr>
+                                <td>${patient.firstName} ${patient.lastName}</td>
+                                <td>${patient.phone || 'N/A'}</td>
+                                <td>${patient.lastVisit ? new Date(patient.lastVisit).toLocaleDateString() : 'Never'}</td>
+                                <td>${patient.treatmentCount || 0}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-info btn-action" onclick="viewPatientHistory(${patient.id})">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading patients:', error);
+            }
+        }
+
+        async function loadTreatments() {
+            try {
+                const response = await fetch(`${API_BASE}/dentist/treatments`, {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+                
+                if (response.ok) {
+                    const treatments = await response.json();
+                    const tbody = document.getElementById('treatmentsTable');
+                    
+                    if (treatments.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No treatments found</td></tr>';
+                    } else {
+                        tbody.innerHTML = treatments.map(treatment => `
+                            <tr>
+                                <td>${new Date(treatment.treatmentDate).toLocaleDateString()}</td>
+                                <td>${treatment.patientName || 'N/A'}</td>
+                                <td>${treatment.treatmentType}</td>
+                                <td><span class="badge bg-${getStatusColor(treatment.status)}">${treatment.status}</span></td>
+                                <td>$${treatment.cost || 0}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-info btn-action" onclick="viewTreatment(${treatment.id})">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading treatments:', error);
+            }
+        }
+
+        function getStatusColor(status) {
+            const colors = {
+                'SCHEDULED': 'primary',
+                'IN_PROGRESS': 'warning',
+                'COMPLETED': 'success',
+                'CANCELLED': 'danger',
+                'PENDING': 'secondary'
+            };
+            return colors[status] || 'secondary';
+        }
+
+        async function updateAppointmentStatus(appointmentId, status) {
+            try {
+                const response = await fetch(`${API_BASE}/dentist/appointments/${appointmentId}/status`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ status })
+                });
+                
+                if (response.ok) {
+                    loadTodaySchedule();
+                    loadSchedule();
+                    alert('Appointment status updated successfully!');
+                }
+            } catch (error) {
+                console.error('Error updating appointment status:', error);
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/login';
+        }
+    </script>
+</body>
+</html>
