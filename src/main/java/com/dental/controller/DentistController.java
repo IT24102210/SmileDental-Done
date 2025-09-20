@@ -4,6 +4,9 @@ import com.dental.entity.Dentist;
 import com.dental.entity.Appointment;
 import com.dental.entity.Treatment;
 import com.dental.entity.Patient;
+import com.dental.dto.AppointmentDTO;
+import com.dental.dto.MessageResponse;
+import com.dental.mapper.AppointmentMapper;
 import com.dental.service.DentistService;
 import com.dental.service.AppointmentService;
 import com.dental.service.TreatmentService;
@@ -15,6 +18,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -64,19 +68,22 @@ public class DentistController {
     }
 
     @GetMapping("/schedule")
-    public ResponseEntity<List<Appointment>> getMySchedule(Authentication authentication) {
+    public ResponseEntity<List<AppointmentDTO>> getMySchedule(Authentication authentication) {
         UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
         Optional<Dentist> dentist = dentistService.getDentistByUserId(userPrincipal.getId());
         
         if (dentist.isPresent()) {
             List<Appointment> appointments = appointmentService.getAppointmentsByDentist(dentist.get().getId());
-            return ResponseEntity.ok(appointments);
+            List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                    .map(AppointmentMapper::toDTO)
+                    .collect(java.util.stream.Collectors.toList());
+            return ResponseEntity.ok(appointmentDTOs);
         }
         return ResponseEntity.notFound().build();
     }
 
     @GetMapping("/schedule/today")
-    public ResponseEntity<List<Appointment>> getTodaysSchedule(Authentication authentication) {
+    public ResponseEntity<List<AppointmentDTO>> getTodaysSchedule(Authentication authentication) {
         UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
         Optional<Dentist> dentist = dentistService.getDentistByUserId(userPrincipal.getId());
         
@@ -85,7 +92,38 @@ public class DentistController {
             LocalDateTime endOfDay = LocalDateTime.now().withHour(23).withMinute(59).withSecond(59);
             List<Appointment> appointments = appointmentService.getAppointmentsByDateRange(
                 dentist.get().getId(), startOfDay, endOfDay);
-            return ResponseEntity.ok(appointments);
+            List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                    .map(AppointmentMapper::toDTO)
+                    .collect(java.util.stream.Collectors.toList());
+            return ResponseEntity.ok(appointmentDTOs);
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/appointments")
+    public ResponseEntity<List<AppointmentDTO>> getAppointmentsByDate(
+            @RequestParam(required = false) String date,
+            Authentication authentication) {
+        UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+        Optional<Dentist> dentist = dentistService.getDentistByUserId(userPrincipal.getId());
+        
+        if (dentist.isPresent()) {
+            List<Appointment> appointments;
+            if (date != null && !date.isEmpty()) {
+                // Parse the date and get appointments for that specific date
+                LocalDate localDate = LocalDate.parse(date);
+                LocalDateTime startOfDay = localDate.atStartOfDay();
+                LocalDateTime endOfDay = localDate.atTime(23, 59, 59);
+                appointments = appointmentService.getAppointmentsByDateRange(
+                    dentist.get().getId(), startOfDay, endOfDay);
+            } else {
+                // Get all appointments for the dentist
+                appointments = appointmentService.getAppointmentsByDentist(dentist.get().getId());
+            }
+            List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                    .map(AppointmentMapper::toDTO)
+                    .collect(java.util.stream.Collectors.toList());
+            return ResponseEntity.ok(appointmentDTOs);
         }
         return ResponseEntity.notFound().build();
     }
@@ -98,6 +136,8 @@ public class DentistController {
         if (dentist.isPresent()) {
             List<Appointment> appointments = appointmentService.getAppointmentsByDentist(dentist.get().getId());
             List<Patient> patients = appointments.stream()
+                .filter(apt -> apt.getStatus() == Appointment.AppointmentStatus.COMPLETED || 
+                             apt.getStatus() == Appointment.AppointmentStatus.SCHEDULED)
                 .map(Appointment::getPatient)
                 .distinct()
                 .toList();
@@ -110,6 +150,18 @@ public class DentistController {
     public ResponseEntity<List<Treatment>> getPatientHistory(@PathVariable Long patientId) {
         List<Treatment> treatments = treatmentService.getPatientTreatmentHistory(patientId);
         return ResponseEntity.ok(treatments);
+    }
+
+    @GetMapping("/treatments")
+    public ResponseEntity<List<Treatment>> getMyTreatments(Authentication authentication) {
+        UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+        Optional<Dentist> dentist = dentistService.getDentistByUserId(userPrincipal.getId());
+        
+        if (dentist.isPresent()) {
+            List<Treatment> treatments = treatmentService.getTreatmentsByDentist(dentist.get().getId());
+            return ResponseEntity.ok(treatments);
+        }
+        return ResponseEntity.notFound().build();
     }
 
     @PostMapping("/treatments")
@@ -170,17 +222,25 @@ public class DentistController {
             @RequestParam String status,
             Authentication authentication) {
         
-        UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
-        Optional<Dentist> dentist = dentistService.getDentistByUserId(userPrincipal.getId());
-        
-        if (dentist.isPresent()) {
-            Optional<Appointment> appointment = appointmentService.getAppointmentById(appointmentId);
-            if (appointment.isPresent() && appointment.get().getDentist().getId().equals(dentist.get().getId())) {
-                Appointment.AppointmentStatus appointmentStatus = Appointment.AppointmentStatus.valueOf(status.toUpperCase());
-                appointmentService.updateAppointmentStatus(appointmentId, appointmentStatus);
-                return ResponseEntity.ok().build();
+        try {
+            UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+            Optional<Dentist> dentist = dentistService.getDentistByUserId(userPrincipal.getId());
+            
+            if (dentist.isPresent()) {
+                Optional<Appointment> appointment = appointmentService.getAppointmentById(appointmentId);
+                if (appointment.isPresent() && appointment.get().getDentist().getId().equals(dentist.get().getId())) {
+                    try {
+                        Appointment.AppointmentStatus appointmentStatus = Appointment.AppointmentStatus.valueOf(status.toUpperCase());
+                        appointmentService.updateAppointmentStatus(appointmentId, appointmentStatus);
+                        return ResponseEntity.ok(new com.dental.dto.MessageResponse("Appointment status updated successfully"));
+                    } catch (IllegalArgumentException e) {
+                        return ResponseEntity.badRequest().body(new com.dental.dto.MessageResponse("Invalid status: " + status));
+                    }
+                }
             }
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(new com.dental.dto.MessageResponse("Error updating appointment status: " + e.getMessage()));
         }
-        return ResponseEntity.notFound().build();
     }
 }

@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -55,6 +57,47 @@ public class AdminService {
         return userRepository.findById(id);
     }
 
+    public User createUser(User user) {
+        if (userRepository.existsByUsername(user.getUsername())) {
+            throw new RuntimeException("Username is already taken!");
+        }
+        if (userRepository.existsByEmail(user.getEmail())) {
+            throw new RuntimeException("Email is already in use!");
+        }
+        
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        user.setCreatedAt(LocalDateTime.now());
+        user.setUpdatedAt(LocalDateTime.now());
+        user.setIsActive(true);
+        
+        if (user.getRoles() != null && !user.getRoles().isEmpty()) {
+            Set<Role> managedRoles = new HashSet<>();
+            for (Role role : user.getRoles()) {
+                Role.RoleName roleName = role.getName();
+                Optional<Role> existingRole = roleRepository.findByName(roleName);
+                if (existingRole.isPresent()) {
+                    managedRoles.add(existingRole.get());
+                } else {
+                    Role newRole = new Role(roleName);
+                    roleRepository.save(newRole);
+                    managedRoles.add(newRole);
+                }
+            }
+            user.setRoles(managedRoles);
+        } else {
+            Optional<Role> defaultRole = roleRepository.findByName(Role.RoleName.ROLE_PATIENT);
+            if (defaultRole.isPresent()) {
+                user.setRoles(Collections.singleton(defaultRole.get()));
+            } else {
+                Role newRole = new Role(Role.RoleName.ROLE_PATIENT);
+                roleRepository.save(newRole);
+                user.setRoles(Collections.singleton(newRole));
+            }
+        }
+        
+        return userRepository.save(user);
+    }
+
     public User createUser(User user, Set<Role> roles) {
         user.setPassword(passwordEncoder.encode(user.getPassword()));
         user.setRoles(roles);
@@ -71,9 +114,25 @@ public class AdminService {
             user.setPhone(userDetails.getPhone());
             user.setAddress(userDetails.getAddress());
             user.setIsActive(userDetails.getIsActive());
+            
+            // Handle roles properly
             if (userDetails.getRoles() != null && !userDetails.getRoles().isEmpty()) {
-                user.setRoles(userDetails.getRoles());
+                Set<Role> managedRoles = new HashSet<>();
+                for (Role role : userDetails.getRoles()) {
+                    Role.RoleName roleName = role.getName();
+                    Optional<Role> existingRole = roleRepository.findByName(roleName);
+                    if (existingRole.isPresent()) {
+                        managedRoles.add(existingRole.get());
+                    } else {
+                        // Create new role if it doesn't exist
+                        Role newRole = new Role(roleName);
+                        roleRepository.save(newRole);
+                        managedRoles.add(newRole);
+                    }
+                }
+                user.setRoles(managedRoles);
             }
+            
             return userRepository.save(user);
         }
         throw new RuntimeException("User not found with id: " + id);
@@ -163,6 +222,27 @@ public class AdminService {
             userRepository.save(user);
         } else {
             throw new RuntimeException("User not found with id: " + userId);
+        }
+    }
+
+    // Appointment Reminder
+    public void sendAppointmentReminder(Long appointmentId, String message, String method) {
+        Optional<Appointment> appointmentOpt = appointmentRepository.findById(appointmentId);
+        if (appointmentOpt.isPresent()) {
+            Appointment appointment = appointmentOpt.get();
+            User patientUser = appointment.getPatient().getUser();
+            
+            // In a real implementation, this would send actual emails/SMS
+            // For now, we'll just log the reminder
+            System.out.println("Sending " + method + " reminder for appointment " + appointmentId + ": " + message);
+            System.out.println("Patient: " + patientUser.getFirstName() + " " + patientUser.getLastName());
+            System.out.println("Email: " + patientUser.getEmail());
+            System.out.println("Phone: " + patientUser.getPhone());
+            
+            // TODO: Implement actual email/SMS sending logic
+            // This could integrate with services like SendGrid, Twilio, etc.
+        } else {
+            throw new RuntimeException("Appointment not found with id: " + appointmentId);
         }
     }
 }

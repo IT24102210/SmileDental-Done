@@ -5,8 +5,10 @@ import com.dental.entity.Patient;
 import com.dental.entity.Dentist;
 import com.dental.entity.User;
 import com.dental.entity.Appointment.AppointmentStatus;
-import com.dental.service.ReceptionistService;
+import com.dental.dto.AppointmentDTO;
 import com.dental.dto.MessageResponse;
+import com.dental.mapper.AppointmentMapper;
+import com.dental.service.ReceptionistService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -40,32 +42,44 @@ public class ReceptionistController {
 
     // Appointment Management
     @GetMapping("/appointments")
-    public ResponseEntity<List<Appointment>> getAllAppointments() {
+    public ResponseEntity<List<AppointmentDTO>> getAllAppointments() {
         List<Appointment> appointments = receptionistService.getAllAppointments();
-        return ResponseEntity.ok(appointments);
+        List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                .map(AppointmentMapper::toDTO)
+                .collect(java.util.stream.Collectors.toList());
+        return ResponseEntity.ok(appointmentDTOs);
     }
 
     @GetMapping("/appointments/today")
-    public ResponseEntity<List<Appointment>> getTodaysAppointments() {
+    public ResponseEntity<List<AppointmentDTO>> getTodaysAppointments() {
         List<Appointment> appointments = receptionistService.getTodaysAppointments();
-        return ResponseEntity.ok(appointments);
+        List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                .map(AppointmentMapper::toDTO)
+                .collect(java.util.stream.Collectors.toList());
+        return ResponseEntity.ok(appointmentDTOs);
     }
 
     @GetMapping("/appointments/status/{status}")
-    public ResponseEntity<List<Appointment>> getAppointmentsByStatus(@PathVariable String status) {
+    public ResponseEntity<List<AppointmentDTO>> getAppointmentsByStatus(@PathVariable String status) {
         AppointmentStatus appointmentStatus = AppointmentStatus.valueOf(status.toUpperCase());
         List<Appointment> appointments = receptionistService.getAppointmentsByStatus(appointmentStatus);
-        return ResponseEntity.ok(appointments);
+        List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                .map(AppointmentMapper::toDTO)
+                .collect(java.util.stream.Collectors.toList());
+        return ResponseEntity.ok(appointmentDTOs);
     }
 
     @GetMapping("/appointments/range")
-    public ResponseEntity<List<Appointment>> getAppointmentsByDateRange(
+    public ResponseEntity<List<AppointmentDTO>> getAppointmentsByDateRange(
             @RequestParam String startDate,
             @RequestParam String endDate) {
         LocalDateTime start = LocalDateTime.parse(startDate);
         LocalDateTime end = LocalDateTime.parse(endDate);
         List<Appointment> appointments = receptionistService.getAppointmentsByDateRange(start, end);
-        return ResponseEntity.ok(appointments);
+        List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                .map(AppointmentMapper::toDTO)
+                .collect(java.util.stream.Collectors.toList());
+        return ResponseEntity.ok(appointmentDTOs);
     }
 
     @PostMapping("/appointments")
@@ -77,7 +91,8 @@ public class ReceptionistController {
         try {
             LocalDateTime dateTime = LocalDateTime.parse(appointmentDate);
             Appointment appointment = receptionistService.scheduleAppointment(patientId, dentistId, dateTime, reason);
-            return ResponseEntity.ok(appointment);
+            AppointmentDTO appointmentDTO = AppointmentMapper.toDTO(appointment);
+            return ResponseEntity.ok(appointmentDTO);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
         }
@@ -88,7 +103,8 @@ public class ReceptionistController {
         try {
             LocalDateTime dateTime = LocalDateTime.parse(newDate);
             Appointment appointment = receptionistService.rescheduleAppointment(id, dateTime);
-            return ResponseEntity.ok(appointment);
+            AppointmentDTO appointmentDTO = AppointmentMapper.toDTO(appointment);
+            return ResponseEntity.ok(appointmentDTO);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
         }
@@ -109,7 +125,8 @@ public class ReceptionistController {
         try {
             AppointmentStatus appointmentStatus = AppointmentStatus.valueOf(status.toUpperCase());
             Appointment appointment = receptionistService.updateAppointmentStatus(id, appointmentStatus);
-            return ResponseEntity.ok(appointment);
+            AppointmentDTO appointmentDTO = AppointmentMapper.toDTO(appointment);
+            return ResponseEntity.ok(appointmentDTO);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
         }
@@ -119,7 +136,8 @@ public class ReceptionistController {
     public ResponseEntity<?> checkInPatient(@PathVariable Long id) {
         try {
             Appointment appointment = receptionistService.checkInPatient(id);
-            return ResponseEntity.ok(appointment);
+            AppointmentDTO appointmentDTO = AppointmentMapper.toDTO(appointment);
+            return ResponseEntity.ok(appointmentDTO);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
         }
@@ -129,7 +147,8 @@ public class ReceptionistController {
     public ResponseEntity<?> checkOutPatient(@PathVariable Long id) {
         try {
             Appointment appointment = receptionistService.checkOutPatient(id);
-            return ResponseEntity.ok(appointment);
+            AppointmentDTO appointmentDTO = AppointmentMapper.toDTO(appointment);
+            return ResponseEntity.ok(appointmentDTO);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
         }
@@ -181,9 +200,12 @@ public class ReceptionistController {
     }
 
     @GetMapping("/patients/{id}/appointments")
-    public ResponseEntity<List<Appointment>> getPatientAppointments(@PathVariable Long id) {
+    public ResponseEntity<List<AppointmentDTO>> getPatientAppointments(@PathVariable Long id) {
         List<Appointment> appointments = receptionistService.getAppointmentHistory(id);
-        return ResponseEntity.ok(appointments);
+        List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                .map(AppointmentMapper::toDTO)
+                .collect(java.util.stream.Collectors.toList());
+        return ResponseEntity.ok(appointmentDTOs);
     }
 
     // Dentist Coordination
@@ -225,9 +247,12 @@ public class ReceptionistController {
     }
 
     @GetMapping("/appointments/upcoming")
-    public ResponseEntity<List<Appointment>> getUpcomingAppointments(
+    public ResponseEntity<List<AppointmentDTO>> getUpcomingAppointments(
             @RequestParam(defaultValue = "2") int hours) {
         List<Appointment> appointments = receptionistService.getUpcomingAppointments(hours);
-        return ResponseEntity.ok(appointments);
+        List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                .map(AppointmentMapper::toDTO)
+                .collect(java.util.stream.Collectors.toList());
+        return ResponseEntity.ok(appointmentDTOs);
     }
 }

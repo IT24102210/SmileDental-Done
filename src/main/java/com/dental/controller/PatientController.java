@@ -3,6 +3,8 @@ package com.dental.controller;
 import com.dental.entity.Patient;
 import com.dental.entity.Appointment;
 import com.dental.entity.Treatment;
+import com.dental.dto.AppointmentDTO;
+import com.dental.mapper.AppointmentMapper;
 import com.dental.service.PatientService;
 import com.dental.service.AppointmentService;
 import com.dental.service.TreatmentService;
@@ -25,15 +27,18 @@ public class PatientController {
     private final PatientService patientService;
     private final AppointmentService appointmentService;
     private final TreatmentService treatmentService;
+    private final com.dental.service.DentistService dentistService;
 
     // Constructor injection for better dependency management
     @Autowired
     public PatientController(PatientService patientService, 
                            AppointmentService appointmentService,
-                           TreatmentService treatmentService) {
+                           TreatmentService treatmentService,
+                           com.dental.service.DentistService dentistService) {
         this.patientService = patientService;
         this.appointmentService = appointmentService;
         this.treatmentService = treatmentService;
+        this.dentistService = dentistService;
     }
 
     @GetMapping("/profile")
@@ -60,7 +65,7 @@ public class PatientController {
     }
 
     @GetMapping("/appointments")
-    public ResponseEntity<List<Appointment>> getMyAppointments(Authentication authentication) {
+    public ResponseEntity<List<AppointmentDTO>> getMyAppointments(Authentication authentication) {
         UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
         Long userId = userPrincipal.getId();
         
@@ -68,11 +73,14 @@ public class PatientController {
                 .orElseThrow(() -> new RuntimeException("Patient profile not found"));
         
         List<Appointment> appointments = appointmentService.getAppointmentsByPatient(patient.getId());
-        return ResponseEntity.ok(appointments);
+        List<AppointmentDTO> appointmentDTOs = appointments.stream()
+                .map(AppointmentMapper::toDTO)
+                .collect(java.util.stream.Collectors.toList());
+        return ResponseEntity.ok(appointmentDTOs);
     }
 
     @PostMapping("/appointments")
-    public ResponseEntity<Appointment> bookAppointment(
+    public ResponseEntity<AppointmentDTO> bookAppointment(
             @RequestParam Long dentistId,
             @RequestParam String appointmentDate,
             @RequestParam String reason,
@@ -87,7 +95,8 @@ public class PatientController {
         LocalDateTime dateTime = LocalDateTime.parse(appointmentDate);
         Appointment appointment = appointmentService.createAppointment(
                 patient.getId(), dentistId, dateTime, reason);
-        return ResponseEntity.ok(appointment);
+        AppointmentDTO appointmentDTO = AppointmentMapper.toDTO(appointment);
+        return ResponseEntity.ok(appointmentDTO);
     }
 
     @PutMapping("/appointments/{appointmentId}/cancel")
@@ -141,5 +150,10 @@ public class PatientController {
         LocalDateTime requestedDate = LocalDateTime.parse(date);
         List<LocalDateTime> availableSlots = appointmentService.getAvailableSlots(dentistId, requestedDate);
         return ResponseEntity.ok(availableSlots);
+    }
+
+    @GetMapping("/dentists")
+    public ResponseEntity<List<com.dental.entity.Dentist>> getAvailableDentists() {
+        return ResponseEntity.ok(dentistService.getAvailableDentists());
     }
 }

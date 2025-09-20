@@ -369,6 +369,9 @@
                 case 'appointments':
                     loadAppointments();
                     break;
+                case 'book-appointment':
+                    loadDentists();
+                    break;
                 case 'dental-history':
                     loadDentalHistory();
                     break;
@@ -380,6 +383,13 @@
 
         // API call helper
         async function apiCall(url, options = {}) {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                localStorage.removeItem('user');
+                window.location.href = '/login';
+                return;
+            }
+            
             const defaultOptions = {
                 headers: {
                     'Authorization': `Bearer ${token}`,
@@ -438,7 +448,7 @@
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
                                 <h6 class="mb-1">${new Date(apt.appointmentDate).toLocaleDateString()} at ${new Date(apt.appointmentDate).toLocaleTimeString()}</h6>
-                                <small class="text-muted">Dr. ${apt.dentist.user.firstName} ${apt.dentist.user.lastName}</small>
+                                <small class="text-muted">Dr. ${apt.dentistFirstName} ${apt.dentistLastName}</small>
                             </div>
                             <span class="badge bg-${getStatusColor(apt.status)}">${apt.status}</span>
                         </div>
@@ -478,7 +488,7 @@
                                 <small class="text-muted">${new Date(apt.appointmentDate).toLocaleTimeString()}</small>
                             </div>
                             <div class="col-md-3">
-                                <strong>Dr. ${apt.dentist.user.firstName} ${apt.dentist.user.lastName}</strong>
+                                <strong>Dr. ${apt.dentistFirstName} ${apt.dentistLastName}</strong>
                             </div>
                             <div class="col-md-3">
                                 <span class="badge bg-${getStatusColor(apt.status)}">${apt.status}</span>
@@ -499,18 +509,40 @@
 
         // Load dentists for booking
         async function loadDentists() {
+            console.log('loadDentists function called');
             try {
-                const response = await apiCall('/api/dentist/available');
+                console.log('Making API call to /api/patient/dentists');
+                const response = await apiCall('/api/patient/dentists');
+                console.log('API response status:', response.status);
+                
                 if (response.ok) {
                     const dentists = await response.json();
+                    console.log('Dentists data received:', dentists);
+                    console.log('Number of dentists:', dentists.length);
+                    
                     const select = document.getElementById('dentistSelect');
-                    select.innerHTML = '<option value="">Choose a dentist...</option>' + 
-                        dentists.map(dentist => 
-                            `<option value="${dentist.id}">Dr. ${dentist.user.firstName} ${dentist.user.lastName} - ${dentist.specialization}</option>`
-                        ).join('');
+                    if (select) {
+                        console.log('Found dentist select element');
+                        select.innerHTML = '<option value="">Choose a dentist...</option>' + 
+                            dentists.map(dentist => {
+                                console.log('Processing dentist:', dentist);
+                                const user = dentist.user;
+                                const name = user ? `Dr. ${user.firstName} ${user.lastName}` : `Dr. Unknown`;
+                                const specialization = dentist.specialization ? ` - ${dentist.specialization}` : '';
+                                return `<option value="${dentist.id}">${name}${specialization}</option>`;
+                            }).join('');
+                        console.log('Dentist select updated with options');
+                    } else {
+                        console.error('Dentist select element not found');
+                    }
+                } else {
+                    console.error('API response not ok:', response.status, response.statusText);
+                    const errorData = await response.json();
+                    console.error('Error data:', errorData);
                 }
             } catch (error) {
                 console.error('Error loading dentists:', error);
+                alert('Failed to load dentists. Please check the console for details.');
             }
         }
 
