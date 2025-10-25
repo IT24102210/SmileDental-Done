@@ -1,6 +1,7 @@
 package com.dental.repository;
 
 import com.dental.entity.User;
+import com.dental.entity.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,10 +18,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     
     List<User> findByIsActiveTrue();
-    
+
     @Query("SELECT u FROM User u JOIN u.roles r WHERE r.name = :roleName")
-    List<User> findByRoleName(@Param("roleName") String roleName);
-    
+    List<User> findByRoleName(@Param("roleName") Role.RoleName roleName);
+
     boolean existsByUsername(String username);
     
     boolean existsByEmail(String email);
